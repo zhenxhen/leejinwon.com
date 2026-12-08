@@ -1,0 +1,31 @@
+:root{
+  /* color */
+  --bg:        #ffffff;
+  --ink:       #111111;
+  --ink-2:     #6b6b6b;
+  --ink-3:     #9a9a9a;
+  --line:      #dcdcdc;
+  --line-soft: #ededed;
+  --card:      #ffffff;
+
+  /* type */
+  --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Pretendard",
+          "Apple SD Gothic Neo", Arial, sans-serif;
+  --fs-label: 11px;
+  --fs-meta:  11px;
+  --fs-name:  13px;
+
+  /* 3D */
+  --perspective: 1400px;
+
+  /* depth */
+  --blur-max: 2.2px;
+  --opa-min:  0.55;
+
+  /* motion */
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --dur:  .32s;
+
+  /* 오른쪽 상세 패널 폭 — detail.css·base.css 가 같이 쓴다 */
+  --panel-w: max(50vw, 340px);
+}

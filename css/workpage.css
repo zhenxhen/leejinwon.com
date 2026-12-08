@@ -1,0 +1,170 @@
+/* 리스트 뷰 작업 페이지 (js/workpage.js) — 화면 전체, 한 줄기 스크롤.
+   데스크톱: 좌우 여백 45, 12단(사이 24). 왼쪽 단 = 1–4단, 오른쪽 단 = 6–12단.
+   761–1100: 왼쪽 1/3 · 오른쪽 2/3(사이 48). ≤760: 한 단, 여백 24. */
+.workpage{
+  --io: cubic-bezier(.65,0,.35,1);
+  --wp-pad:45px;
+  position:fixed; inset:0; z-index:24;            /* 리스트(20)·HUD(21) 위, About 패널(26)·스위치(30) 아래 */
+  overflow-y:auto; overscroll-behavior:contain;
+  background:var(--bg);
+  -webkit-user-select:text; user-select:text;
+  visibility:hidden; pointer-events:none;
+  opacity:0; transform:translateY(12px);
+  transition:opacity .32s var(--io), transform .32s var(--io), visibility 0s linear .32s;
+}
+.workpage.is-open{
+  visibility:visible; pointer-events:auto; opacity:1; transform:none;
+  transition:opacity .48s var(--io), transform .48s var(--io);
+}
+body.work-open .viewswitch{ opacity:0; visibility:hidden; }   /* 그 자리는 위 바가 쓴다 */
+
+/* ── 위 바 — 스크롤되면 패널과 같은 점진 블러 + 흰 기운, 머리 제목이 넘어가면 작은 제목 ── */
+.wp-bar{ position:sticky; top:0; z-index:5; height:64px; margin-bottom:-64px; }
+.wp-bar .detail-bar{ height:64px; padding:0; }
+.workpage.is-scrolled .wp-bar .detail-bar .bb{ opacity:1; }
+.wp-back, .wp-nav button{ font-size:13px; line-height:16px; color:var(--ink); }
+.wp-back{ position:absolute; z-index:2; left:var(--wp-pad); top:28px; }
+.wp-mini{
+  position:absolute; z-index:2; left:135px; right:240px; top:20px; height:32px; margin:0;
+  display:flex; flex-direction:column; justify-content:center; gap:2px; pointer-events:none;
+}
+.wp-mini b, .wp-mini span{
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  opacity:0; transform:translateY(4px); transition:opacity .22s var(--io), transform .22s var(--io);
+}
+.wp-mini b{ font-size:14px; font-weight:500; line-height:18px; }
+.wp-mini span{ font-size:var(--fs-meta); line-height:13px; color:var(--ink-3); }
+.workpage.is-titled .wp-mini b, .workpage.is-titled .wp-mini span{ opacity:1; transform:none; }
+.wp-nav{ position:absolute; z-index:2; right:83px; top:28px; display:flex; gap:18px; }
+.wp-nav button:disabled{ color:var(--ink-3); cursor:default; }
+.wp-back:hover, .wp-nav button:not(:disabled):hover{ color:var(--ink-2); }
+.wp-close{                                         /* 패널 × 와 같은 모양 */
+  position:absolute; z-index:2; top:20px; right:33px;
+  width:32px; height:32px; border-radius:50%; display:grid; place-items:center;
+  color:var(--ink-3); background:rgba(255,255,255,.85);
+}
+.wp-close svg{ width:14px; height:14px; }
+.wp-close:hover{ color:var(--ink); background:rgba(0,0,0,.05); }
+.wp-back:focus-visible, .wp-nav button:focus-visible, .wp-close:focus-visible{ outline:2px solid var(--ink); outline-offset:2px; border-radius:6px; }
+.wp-close:focus-visible{ border-radius:50%; }
+
+/* ── 본문 — 다른 작업으로 넘어갈 땐 패널처럼 잠깐 빠졌다 들어온다 ── */
+.wp-main{ padding:0 var(--wp-pad); transition:opacity .14s var(--io), transform .14s var(--io); }
+.workpage.is-swapping .wp-main{ opacity:0; transform:translateY(6px); }
+
+/* 머리 */
+.wp-head{ padding:120px 0 40px; }
+.wp-tags{ list-style:none; margin:0 0 20px; padding:0; display:flex; flex-wrap:wrap; gap:4px; }
+.wp-tags li{ padding:3px 9px; border:1px solid var(--line); border-radius:999px; font-size:11px; line-height:1.3; color:var(--ink-2); }
+.wp-title{ margin:0; font-size:48px; font-weight:500; letter-spacing:-.03em; line-height:1.1; color:var(--ink); }
+.wp-sub{ margin:10px 0 0; font-size:17px; color:var(--ink-3); }
+
+/* 대표 이미지·영상 — 가로 전체 16:9. 고유 비율 영상은 그 비율로, 높이 80vh 까지, 가운데 */
+.wp-hero{ border-radius:16px; overflow:hidden; }
+.wp-hero > img, .wp-hero > video{ display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; }
+.wp-hero .pvideo{ width:100%; margin:0; border-radius:0; }
+.wp-hero.has-ratio{ width:min(100%, calc(80vh * var(--ar))); margin:0 auto; }
+.wp-hero.is-cutout > img{ object-fit:contain; }
+
+/* ── 줄 — 왼쪽 제목 · 오른쪽 글 ── */
+.wp-row{
+  display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); column-gap:24px;
+  padding:72px 0; border-top:1px solid var(--line-soft);
+}
+.wp-row.is-first{ border-top:0; }
+.wp-row.is-cont{ border-top:0; padding-top:0; }    /* 그림 뒤에 이어지는 글 — 그림 아래 72 가 이미 있다 */
+.wp-l{ grid-column:1 / 5; min-width:0; }
+.wp-r{ grid-column:6 / 13; min-width:0; }
+
+.wp-label{ margin:0; font-size:11px; color:var(--ink-3); }
+.wp-facts{ margin:14px 0 0; }
+.wp-facts div + div{ margin-top:14px; }
+.wp-facts dt{ font-size:11px; color:var(--ink-3); }
+.wp-facts dd{ margin:2px 0 0; font-size:15px; line-height:1.4; color:var(--ink); }
+
+.wp-kicker{ margin:0 0 6px; font-size:11px; color:var(--ink-3); }
+.wp-h{ margin:0; font-size:24px; font-weight:500; letter-spacing:-.02em; line-height:1.25; color:var(--ink); }
+.wp-h--big{ font-size:28px; }
+.wp-statement{ margin:0; font-size:28px; font-weight:500; letter-spacing:-.02em; line-height:1.3; color:var(--ink); }
+.wp-statement span{ display:block; }
+.wp-statement em{ font-style:normal; }
+
+/* 오른쪽 단 블록 — 패널 것(detail-content.css)을 크게. 사이 16 */
+.workpage .wp-r > *{ margin:0; }
+.workpage .wp-r > * + *{ margin-top:16px; }
+.wp-r .ptext{ font-size:17px; line-height:1.65; color:var(--ink-2); }
+.wp-r .plist ul, .wp-r .plist ol{ font-size:17px; line-height:1.65; }
+.wp-r .plist-h{ font-size:11px; }
+.wp-r .pquote p{ font-size:17px; line-height:1.55; }
+.wp-r .plinks{ border-top:1px solid var(--line-soft); }
+.wp-r .plink{ padding:14px 2px; font-size:15px; }
+.wp-r .plink small{ font-size:12px; }
+
+/* 성과 숫자 — 3단 */
+.workpage .wp-row.is-stats .pstats{ margin-top:12px; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:24px; }
+.wp-r .pstat b{ font-size:36px; font-weight:500; letter-spacing:-.02em; }
+.wp-r .pstat span{ margin-top:6px; font-size:12px; color:var(--ink); }
+.wp-r .pstat p{ font-size:12px; line-height:1.5; color:var(--ink-3); }
+
+/* ── 그림 — 줄이 끝난 뒤 가로 전체. 흰 바탕 그대로(상자·채움 없음), 원래 폭(최대 1350)·높이 620 까지, 가운데 ── */
+.wp-media{ padding-bottom:72px; }
+.wp-fig{ width:var(--fw, fit-content); max-width:100%; margin:0 auto; }
+.wp-fig img{ display:block; width:100%; height:auto; max-height:620px; object-fit:contain; }
+.wp-fig figcaption{ margin-top:10px; font-size:11px; line-height:1.45; color:var(--ink-3); text-align:left; }
+.wp-fig .pimg-notes{ margin-top:14px; }
+.wp-figs{ display:grid; grid-template-columns:repeat(var(--n, 2), minmax(0, 1fr)); gap:24px; align-items:end; }
+.wp-fig.is-video{ width:100%; }
+.wp-fig.is-video .pvideo{ margin:0; border-radius:0; background:none; }
+.wp-fig.is-video video{ max-height:620px; border-radius:0; }
+.wp-fig.is-embed{ width:min(100%, calc(620px * var(--ar, 16/9))); }
+.wp-fig.is-embed .pvideo{ margin:0; }
+
+/* ── 다음 작업 — 블록 전체가 링크 ── */
+.wp-next{
+  display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); column-gap:24px; align-items:center;
+  padding:56px 0 72px; border-top:1px solid var(--line-soft); color:inherit;
+}
+.wp-next-t{ grid-column:1 / 6; }
+.wp-next-title{ margin:10px 0 0; font-size:48px; font-weight:500; letter-spacing:-.03em; line-height:1.1; color:var(--ink); }
+.wp-next-sub{ margin:10px 0 0; font-size:15px; color:var(--ink-3); }
+.wp-next .lv-card{ grid-column:6 / 13; width:280px; }
+.wp-next:hover .lv-img img{ transform:scale(1.04); }
+.wp-next:hover .lv-card{ box-shadow:0 4px 20px rgba(0,0,0,.08); }
+.wp-next:focus-visible{ outline:2px solid var(--ink); outline-offset:4px; border-radius:8px; }
+
+/* ── 중간 폭 — 왼쪽 1/3 · 오른쪽 2/3 ── */
+@media (min-width:761px) and (max-width:1100px){
+  .wp-row, .wp-next{ grid-template-columns:minmax(0, 1fr) minmax(0, 2fr); column-gap:48px; }
+  .wp-l, .wp-next-t{ grid-column:1; }
+  .wp-r, .wp-next .lv-card{ grid-column:2; }
+}
+
+/* ── 모바일 — 한 단 ── */
+@media (max-width:760px){
+  .workpage{ --wp-pad:24px; }
+  .wp-nav{ display:none; }
+  .wp-close{ right:12px; top:16px; }
+  .wp-back{ top:24px; }
+  .wp-mini{ left:96px; right:56px; top:16px; }
+  .wp-head{ padding-top:88px; }
+  .wp-title{ font-size:32px; }
+  .wp-sub{ font-size:15px; }
+  .wp-hero{ border-radius:12px; }
+  .wp-hero > img, .wp-hero > video{ aspect-ratio:4/3; }
+  .wp-row, .wp-next{ display:block; padding:40px 0; }
+  .wp-row.is-cont{ padding-top:0; }
+  .wp-l:not(:empty){ margin-bottom:16px; }
+  .wp-h, .wp-h--big, .wp-statement{ font-size:20px; }
+  .wp-r .ptext, .wp-r .plist ul, .wp-r .plist ol, .wp-r .pquote p{ font-size:15px; }
+  .workpage .wp-row.is-stats .pstats{ grid-template-columns:1fr; gap:16px; }
+  .wp-r .pstat b{ font-size:28px; }
+  .wp-media{ padding-bottom:40px; }
+  .wp-figs{ gap:12px; }
+  .wp-next-title{ font-size:32px; }
+  .wp-next .lv-card{ width:160px; margin-top:20px; }
+  .wp-bar .detail-bar .bb{ border-radius:0; }
+}
+
+@media (prefers-reduced-motion: reduce){
+  .workpage, .workpage *{ transition-duration:.01s !important; transition-delay:0s !important; }
+}

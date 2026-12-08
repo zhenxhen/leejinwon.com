@@ -1,0 +1,214 @@
+/* ===== stage / world ===================================================== */
+.stage{
+  position:fixed; inset:0;
+  background:var(--bg);   /* 무대는 독립 합성 그룹이라, 축 라벨의 차이 합성이 섞일 흰 바탕이 무대 안에 있어야 한다 */
+  /* 3D 원근은 쓰지 않는다 — scene.render() 가 --perspective 로 직접 투영해 평면에 놓는다 */
+  cursor:grab; touch-action:none;
+}
+.stage.is-dragging{ cursor:grabbing; }
+
+.world{
+  position:absolute; left:50%; top:50%;
+  width:0; height:0;
+  z-index:0;   /* 작품 z-index(깊이 순서)를 이 안에 가둔다 — 위 축 라벨·HUD 와 섞이지 않게 */
+}
+.world > *{ position:absolute; left:0; top:0; }
+
+/* ===== axes ============================================================== */
+/* 평면 SVG — .world 바로 앞(작품 뒤). 양 끝은 scene.render() 가 매 프레임 투영해 넣는다 */
+.axis-lines{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+.axis{ stroke:var(--line); stroke-width:1; shape-rendering:geometricPrecision; }
+.origin{ fill:var(--ink-3); }
+
+/* 알약 라벨 — Figma 키스크린 14 · Axis Label 컴포넌트(3:31). 모양은 토글과 닮았지만 눌리지 않는다.
+   3D 밖 평면 레이어(.axis-labels)에 있다. scene.render() 가 축 끝(× out) 지점을 화면에 투영하고
+   translate(-50%,-50%) 로 상자 중심을 거기 놓는다 — 원근으로 크기·흐림이 바뀌지 않는다 */
+/* 축 라벨 평면 레이어 — .stage 안 .world 바로 뒤(작품 위), 차이 합성. 눌리지 않는다. 원점 = 무대 가운데 = world 원점 */
+.axis-labels{ position:absolute; left:50%; top:50%; width:0; height:0; pointer-events:none; mix-blend-mode:difference; }
+.axis-labels .axis-label{ position:absolute; left:0; top:0; }
+.axis-label{
+  /* 차이 합성 — 흰 바탕 위에서 보일 색을 뒤집어 쓴다:
+     배경 흰색 → #000(겹친 작품은 그대로 비친다) · 테두리 --line #dcdcdc → #232323 · 글자 --ink-2 #6b6b6b → #949494 */
+  font-size:var(--fs-label); line-height:1.2; letter-spacing:0; font-weight:400;
+  color:#949494; white-space:nowrap;
+  background:#000; border:1px solid #232323; border-radius:999px;
+  padding:3px 8px;
+  transform-origin:50% 50%;
+}
+
+/* ===== node ============================================================== */
+/* 3겹 구조 — 섞으면 호버가 버벅인다.
+   .node       : JS가 매 프레임 transform (transition 금지)
+   .node-depth : 깊이에 따른 opacity/blur (transition 금지)
+   .node-card  : 호버 scale·dim (transition 있음)                           */
+.node{
+  /* 제목이 넘칠 자리까지 상자에 넣는다(양옆 --pad). iOS Safari 는 레이어 상자 왼쪽 밖으로 넘친 글자를
+     잘라 그려서(이미지가 뜨는 순간 이미지 왼쪽 끝에서 제목이 잘렸다), 제목이 늘 상자 안에 있어야 한다.
+     폭은 명시 필수 — shrink-to-fit 이면 .world(width:0) 기준이라 찌그러진다 */
+  --pad:max(0px, (var(--meta-max) - var(--w)) / 2 + 6px);
+  width:calc(var(--w) + 2 * var(--pad));
+  pointer-events:none;            /* 양옆 빈 자리는 누를 수 없다 — 이미지·제목만 */
+  will-change:transform;
+  /* 원근 축소(scale)의 기준을 노드 좌표점 자체에 둔다. 상자 가운데를 그 점에 맞추는
+     translate(-50%,-50%) 는 scene.render() 가 transform 맨 끝에 붙인다 — 안쪽은 전부 양수 좌표 */
+  transform-origin:0 0;
+}
+.node-depth{
+  display:block;
+  /* 앞쪽 절반은 또렷하게 두고, 뒤쪽만 흐려진다.
+     전 구간에 blur를 걸면 전부 뿌옇게만 보인다. */
+  opacity:calc(var(--opa-min) + (1 - var(--opa-min)) * var(--d, .5));
+}
+/* 흐림은 이미지·제목에 따로 건다. .node-depth 한 겹에 filter 를 걸면 Safari(특히 iOS)가 그 층을
+   카드 상자 기준으로 잘라, 이미지보다 넓은 제목의 왼쪽이 이미지 왼쪽 끝에서 잘려 보였다.
+   --d 는 .node-depth 에서 물려받는다 (호버·선택·분류 = 1 → 흐림 0) */
+.node-thumb, .node-meta{ filter:blur(calc(max(0, 0.5 - var(--d, .5)) * var(--blur-max) * 2.6)); }
+.node-card{
+  display:block; position:relative;
+  padding:0 var(--pad);
+  transition:transform var(--dur) var(--ease), opacity var(--dur);
+}
+
+.node-thumb, .node-meta{ pointer-events:auto; }
+.node-thumb{
+  width:100%; max-width:none; height:auto;
+  /* 누끼는 카드가 아니다 — 라운드·그림자·배경 모두 없음.
+     Figma Draft 처럼 이미지가 공간에 그냥 떠 있어야 한다. */
+}
+
+/* 누끼가 안 되는 풀블리드 사진만 카드로 감싼다 */
+.node--card .node-thumb{
+  aspect-ratio:14/15; object-fit:cover;
+  border-radius:14px;
+  box-shadow:0 18px 40px rgba(0,0,0,.09), 0 2px 6px rgba(0,0,0,.04);
+}
+
+/* --w 는 scene.js 가 노드마다 R * data.scale 로 넣는다. 아래는 안전망. */
+.node{ --w:132px; --meta-max:150px; }
+
+.node-meta{
+  position:absolute; top:calc(100% + var(--meta-dy, 9px)); left:50%; transform:translateX(-50%);   /* 분류 정렬 중엔 선 아래로 (js/lineup.js) */
+  width:max-content; max-width:var(--meta-max); text-align:center;
+  /* 제목은 늘 보인다. 깊이에 따른 흐림·딤은 카드와 같이 받는다. */
+}
+.node-meta b{ display:block; font-size:12px; font-weight:500; }
+/* 분류·연도는 호버·선택·키보드 포커스 때만 — 평소엔 제목만 */
+.node-meta span{
+  display:block; font-size:10px; line-height:1.4; color:var(--ink-3); margin-top:2px; white-space:pre-line;
+  opacity:0; transform:translateY(-3px); transition:opacity .2s var(--ease), transform .2s var(--ease);
+}
+.node.is-hover .node-meta span, .node.is-selected .node-meta span, body.kbd .node:focus-visible .node-meta span{
+  opacity:1; transform:none;
+}
+
+/* ── 상태 1: 둘러보기 (선택 없음) ─────────────────────────────────
+   호버한 작품이 커지고 캡션이 뜨며, 나머지는 물러난다. */
+.stage:not(.has-selection) .node.is-hover .node-depth{ --d:1; filter:none; }
+.stage:not(.has-selection) .node.is-hover .node-card{ transform:scale(1.07); }
+.stage.is-hovering:not(.has-selection) .node:not(.is-hover) .node-card{ opacity:.35; }
+
+/* ── 상태 2: 선택됨 ──────────────────────────────────────────────
+   주인공은 가운데의 선택 작품 하나. 호버가 이 위계를 흔들면 안 된다:
+   - 선택 작품: 항상 또렷하게. 호버해도 커지거나 캡션이 뜨지 않는다(정보는 패널이 보여 줌).
+   - 나머지: 0.22 로 물러나 있다.
+   - 다른 작품을 호버하면 그 작품만 0.55 로 살짝 올라와 '누를 수 있다'만 알린다.
+     다른 어떤 것도 흐려지지 않는다. */
+.node.is-selected .node-depth{ --d:1; filter:none; }
+
+/* ── 분류 필터 (js/cats.js) ─────────────────────────────────────
+   해당 작품은 자리 그대로 깊이 흐림만 걷힌다. 나머지는 손대지 않는다.
+   선은 .stage 맨 앞 SVG — 작품 이미지 뒤에 깔린다. 호버 = 점선 50%, 클릭 = 실선 */
+.node.is-cat .node-depth{ --d:1; filter:none; }
+/* 분류가 켜지면 나머지는 dim, dim 된 작품에 호버하면 다시 올라온다.
+   작품이 선택돼 패널이 열려 있으면 선택 쪽 dim(.has-selection)이 우선이다 */
+.stage.has-cat:not(.has-selection) .node:not(.is-cat) .node-card{ opacity:.22; }
+.stage.has-cat:not(.has-selection) .node.is-cat .node-card{ opacity:1; }
+.stage.has-cat:not(.has-selection) .node.is-hover:not(.is-cat) .node-card{ opacity:1; }
+.cat-lines{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+.cat-lines line{ stroke:var(--ink); stroke-width:1; stroke-linecap:round; fill:none; }
+.cat-prev line{ stroke-dasharray:3 3; opacity:.5; }
+.stage.has-selection .node:not(.is-selected) .node-card{ opacity:.22; }
+
+/* ── 분류 정렬 (js/lineup.js) ─────────────────────────────────
+   is-front: 정면 시점 — 세 축과 라벨이 모두 30%로 물러난다.
+   is-lined: 작품이 X축으로 들어오는 중·들어옴 — 나머지 작품 12%.
+   is-axis : 다 도착 — 작품을 잇던 점선이 실선이 된다(선 하나로 말한다). X축은 다른 축과 같이 연하게 둔다.
+   is-leaving: 해제 — 선이 사라진다. */
+.axis, .origin, .axis-label{ transition:opacity .5s var(--ease), background-color .5s var(--ease); }
+.stage.is-front .axis, .stage.is-front .origin, .stage.is-front .axis-label{ opacity:.3; }
+.stage.is-lined.has-cat:not(.has-selection) .node:not(.is-cat):not(.is-hover) .node-card{ opacity:.12; }
+.cat-line polyline{ fill:none; stroke:var(--ink); stroke-width:1; stroke-dasharray:3 3; stroke-linejoin:round; transition:opacity .35s var(--ease); }
+.stage.is-axis .cat-line polyline{ stroke-dasharray:none; }    /* 다 도착하면 점선 → 실선 */
+.stage.is-leaving .cat-line polyline{ opacity:0; }
+/* 세로 정렬(폰, .is-vert) — Y축이 가운데 살짝 왼쪽에 선다. 축 라벨은 이름·분류 목록과 겹쳐 숨긴다.
+   이미지는 선 오른쪽, 제목은 선 왼쪽(이미지 왼쪽 끝에서 선까지 14 + 선에서 9 = 23px) 오른쪽 맞춤.
+   자리를 옮기는 순간이 보이지 않게, 정렬 중엔 감췄다가 다 서면(is-axis) 나타난다 */
+.stage.is-vert .axis-label{ opacity:0; }
+/* 제목이 이미지 왼쪽에 서니, 그 자리(선까지 거리 + 제목 폭)만큼 상자 양옆을 넓힌다 */
+.stage.is-vert.is-lined .node.is-cat{ --meta-max:120px; --pad:calc(var(--meta-dx, 23px) + var(--meta-max) + 6px); }
+.stage.is-vert.is-lined .node.is-cat .node-meta{
+  top:50%; left:auto; right:calc(100% - var(--pad) + var(--meta-dx, 23px)); transform:translateY(-50%);
+  text-align:right; opacity:0; transition:opacity .3s var(--ease);
+}
+.stage.is-vert.is-lined.is-axis .node.is-cat .node-meta{ opacity:1; }
+.stage.has-selection .node.is-hover:not(.is-selected) .node-card{ opacity:.55; }
+
+/* 포커스 테두리는 키보드로 옮겨 다닐 때만(body.kbd — js/main.js). 터치·클릭 뒤 패널을 닫으면 포커스가
+   작품으로 돌아오는데, Safari 는 그때도 :focus-visible 로 쳐서 파란 기본 테두리와 이 테두리가 남았다 */
+.node:focus{ outline:none; }
+body.kbd .node:focus-visible .node-thumb{ outline:2px solid var(--ink); outline-offset:6px; border-radius:16px; }
+
+/* debug */
+.node-dbg{
+  position:absolute; left:50%; top:100%; transform:translateX(-50%);
+  font-size:9px; color:#c00; white-space:nowrap; display:none;
+}
+body.debug .node-dbg{ display:block; }
+
+/* ===== reduced motion ==================================================== */
+@media (prefers-reduced-motion: reduce){
+  .node-thumb, .node-meta{ filter:none !important; }
+  .node-card{ transition:none; }
+}
+
+/* ===== mobile ============================================================ */
+@media (max-width:760px){
+  /* 라벨을 줄이면 scene.fit() 이 쓸 수 있는 가로가 늘어 R 이 커진다 = 작품이 커진다 */
+  :root{ --perspective:1100px; --blur-max:0px; --fs-label:9px; }
+  .node-thumb, .node-meta{ filter:none; }     /* 폰은 흐림 0 — 필터 층 자체를 만들지 않는다 */
+  .masthead{ top:20px; left:24px; max-width:calc(100vw - 80px); }
+  /* 분류 목록 — 모바일은 앞 두 그룹(AI / 성격)만. 왼쪽 끝은 이름(24)에 맞추되 점이 2px 안쪽이라 22 */
+  .hud-cats{ left:22px; bottom:32px; }
+  .hud-cats-group:nth-child(n+3){ display:none; }
+
+  /* 링크 — 이름 아래 스위치(63–79) 밑 12px. 메뉴를 열면 살짝 내려오며 나타난다(아래 menu-open) */
+  .hud-nav{
+    left:24px; top:91px; opacity:0; visibility:hidden; transform:translateY(-6px);
+    transition:opacity .24s var(--ease), transform .24s var(--ease), visibility 0s .24s;
+  }
+
+  /* 메뉴 버튼 — 11px 선 2개(4px 간격), 오른쪽 여백 22px. 열리면 선 1개 = 닫기 */
+  .hud-menu{
+    display:flex; flex-direction:column; justify-content:center; align-items:center; gap:3px;
+    position:absolute; right:11px; top:18px; width:33px; height:33px;
+  }
+  /* 열면 아래 선이 위 선으로 올라가 겹쳐 선 하나가 된다(4px = 선 1 + 틈 3) */
+  .hud-menu i{ display:block; width:11px; height:1px; background:var(--ink-3); transition:transform .3s cubic-bezier(.65,0,.35,1); }
+  body.menu-open .hud-menu i:last-child{ transform:translateY(-4px); }
+
+  /* 메뉴 열림 — 링크가 나오고 y162 에 구분선. 공간 뷰(.stage)는 173px ~ 아래 24px 위
+     영역으로 서서히 줄어든다. 줄어드는 동안 scene 이 매 프레임 다시 맞춰 축·작품·라벨이
+     전부 보인다 — 창 크기를 줄일 때와 같다. 닫으면 반대로 서서히 커진다 */
+  body.menu-open .hud-nav{
+    opacity:1; visibility:visible; transform:none;
+    transition:opacity .32s var(--ease) .12s, transform .32s var(--ease) .12s, visibility 0s;   /* 영역이 열리기 시작한 뒤에 */
+  }
+  /* 구분선 — 영역이 줄어드는 것과 같은 곡선으로 162 자리에 스며든다 */
+  .hud-rule{
+    display:block; position:absolute; left:0; right:0; top:162px; height:1px; background:var(--line-soft);
+    opacity:0; transition:opacity .48s cubic-bezier(.65,0,.35,1);
+  }
+  body.menu-open .hud-rule{ opacity:1; }
+  .stage{ transition:top .48s cubic-bezier(.65,0,.35,1), bottom .48s cubic-bezier(.65,0,.35,1); }
+  body.menu-open .stage{ top:173px; bottom:24px; }   /* 아래 토글이 없어져 아래는 여백만 */
+}
