@@ -101,14 +101,14 @@ button{ font:inherit; color:inherit; background:none; border:0; cursor:pointer; 
   body.detail-open .viewswitch{ opacity:0; visibility:hidden; }
 }
 
-/* ---- 리스트 뷰 — 작품 카드 격자 ----
-   옅은 회색 바탕 위 정사각 흰 카드. 카드: 누끼가 꽉 채우고, 아래 블러 띠 안에 제목·설명 | 연도, 호버 때 ↗.
-   열 수는 화면이 아니라 리스트 영역 폭으로(컨테이너 쿼리) — 패널이 열리면 열이 줄어든다.
-   가로 여백은 리스트 상자가 아니라 격자에 준다 — 컨테이너 폭 = 리스트 영역 폭 그대로 */
+/* ---- 리스트 뷰 — 가는 선 격자 ----
+   맵 뷰처럼 흰 바탕에 누끼가 떠 있다. 둥근 카드 없이 화면 끝까지 칸을 나누고, 칸 사이는 1px 선만.
+   칸: 누끼(contain)가 안쪽 상자에 통째로, 아래 왼쪽에 제목·설명. 호버 = 제목 밑줄.
+   열 수는 화면이 아니라 리스트 영역 폭으로(컨테이너 쿼리) — 패널이 열리면 열이 줄어든다 */
 .listview{
-  --lv-bg:#f5f5f5;
+  --lv-bg:#fff;
   position:fixed; inset:0; z-index:20; display:none;
-  overflow-y:auto; overscroll-behavior:contain;
+  overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain;   /* x: 격자를 1px 넓혀 맨 오른쪽 세로선을 밖으로 민다 */
   background:var(--lv-bg); padding:0 0 48px;
   container-type:inline-size; container-name:lv;
   -webkit-user-select:text; user-select:text;
@@ -120,10 +120,13 @@ body.list-mode .stage{ visibility:hidden; }
 
 /* 머리 — 이름은 따로 쓰지 않는다. 맵 뷰 HUD 두 층(이름·링크·분류 / 버거 메뉴)을 리스트(z 20) 위로 올려
    그대로 쓰고(패널 z 25 보다는 아래), .lv-top 은 스크롤할 때 그 뒤를 흐리게 받치는 빈 바탕만 한다.
-   리스트에선 분류 목록을 빼고, 데스크톱은 이름 아래 링크도 뺀다(모바일 링크는 메뉴를 열 때만) */
+   리스트에선 분류 목록을 뺀다. 데스크톱 링크는 HUD 것 대신 리스트 안의 복제(.lv-nav, js/main.js)를 쓴다 —
+   맵 뷰와 같은 자리에서 시작해 목록과 함께 스크롤되고 흐림 띠 밑으로 사라진다. 모바일 링크는 HUD 것 그대로(메뉴를 열 때만) */
 body.list-mode .hud{ z-index:21; }
 body.list-mode .hud-cats{ display:none; }
-@media (min-width:761px){ body.list-mode .hud-nav{ display:none; } }
+@media (min-width:761px){ body.list-mode .hud .hud-nav{ display:none; } }
+.listview > .lv-nav{ position:absolute; z-index:1; left:45px; top:92px; }   /* 흐림 띠(z 2) 아래. 바탕이 흰색이라 합성 없이 먹색 */
+@media (max-width:760px){ .listview > .lv-nav{ display:none; } }
 .lv-top{
   position:sticky; top:0; z-index:2; height:88px;
   background:color-mix(in srgb, var(--lv-bg) 88%, transparent);
@@ -131,106 +134,67 @@ body.list-mode .hud-cats{ display:none; }
 }
 .listview > .lv-back{ position:fixed; z-index:3; }   /* 리스트 위에 떠서 맵 뷰 토글과 같은 자리 */
 
-/* 분류 필터 — 토글과 같은 얇은 테두리 알약, 같은 글씨 */
-.lv-filter{
-  display:flex; align-items:center;
-  width:max-content; max-width:calc(100% - 24px); margin:0 auto 20px; padding:2px;
-  border:1px solid var(--line); border-radius:999px; background:var(--bg);
-  overflow-x:auto; scrollbar-width:none;
+/* 분류 줄 — 글자 필터만(위첨자 = 그 분류 작품 수).
+   데스크톱: 위 y 170, 격자 위 선 y 200 */
+.lv-head{
+  display:flex; align-items:flex-start;
+  margin:82px 0 14px; padding:0 45px;
 }
+.lv-filter{ display:flex; gap:20px; min-width:0; overflow-x:auto; scrollbar-width:none; }
+.lv-filter::-webkit-scrollbar{ display:none; }
 .lv-filter button{
-  display:inline-flex; align-items:center; gap:6px; flex:none;
-  padding:5px 12px; border-radius:999px; font-size:var(--fs-meta); color:var(--ink-3);
+  display:inline-flex; align-items:flex-start; gap:3px; flex:none; height:16px; padding:0;
+  font-size:13px; line-height:16px; color:var(--ink-3);
   transition:color var(--dur);
 }
+.lv-filter sup{ display:block; font-size:9px; line-height:11px; }
 .lv-filter button:hover{ color:var(--ink-2); }
-.lv-filter button[aria-pressed="true"]{ color:var(--ink); }
-.lv-filter button[aria-pressed="true"]::before{      /* 고른 칸 앞 작은 점 */
-  content:''; width:4px; height:4px; border-radius:50%; background:currentColor;
-}
-.lv-sep{ flex:none; width:1px; height:12px; margin:0 4px; background:var(--line); }
+.lv-filter button[aria-pressed="true"]{ color:var(--ink); font-weight:500; }
+.lv-filter button:focus-visible{ outline:1px solid var(--ink); outline-offset:3px; border-radius:2px; }
 
+/* 격자 — 화면 끝까지, 틈 없이. 위에 선 한 줄, 칸마다 오른쪽·아래 선.
+   오른쪽으로 1px 넓혀 맨 끝 열의 오른쪽 선은 리스트 밖(overflow-x:hidden)으로 나간다 — 필터로 칸이 빠져도 그대로 맞는다 */
 .lv-grid{
-  list-style:none; margin:0; padding:0 45px;    /* 데스크톱 — 카드 왼쪽 끝 = 이름 왼쪽 끝(45) */
-  display:grid; gap:12px;
+  list-style:none; margin:0 -1px 0 0; padding:0;
+  display:grid; gap:0;
   grid-template-columns:repeat(2, minmax(0, 1fr));
+  border-top:1px solid var(--line);
 }
 @container lv (min-width:700px){ .lv-grid{ grid-template-columns:repeat(3, minmax(0, 1fr)); } }
 @container lv (min-width:1200px){ .lv-grid{ grid-template-columns:repeat(4, minmax(0, 1fr)); } }
 .lv-grid li[hidden]{ display:none; }
 .lv-card{
-  --band:96px; --bmax:16px;
-  position:relative; display:block; isolation:isolate;
+  position:relative; display:block; box-sizing:border-box;
   aspect-ratio:1; padding:0;
-  background:var(--card); border-radius:16px; overflow:hidden;
-  transition:box-shadow var(--dur);
+  background:var(--card);
+  border-right:1px solid var(--line); border-bottom:1px solid var(--line);
 }
-.lv-card:hover{ box-shadow:0 4px 20px rgba(0,0,0,.08); }
-/* 선택 = 안쪽 1.5px 먹선 — 이미지·띠 위에 그린다 */
+/* 선택 = 안쪽 1px 먹선. 키보드 포커스도 같은 선 */
 .lv-card::after{
-  content:''; position:absolute; inset:0; z-index:4; border-radius:inherit; pointer-events:none;
-  box-shadow:inset 0 0 0 1.5px var(--ink); opacity:0;
+  content:''; position:absolute; inset:0; z-index:2; pointer-events:none;
+  box-shadow:inset 0 0 0 1px var(--ink); opacity:0;
 }
 .lv-card.is-selected::after{ opacity:1; }
-.lv-card:focus-visible{ outline:2px solid var(--ink); outline-offset:2px; }
-.lv-img{ position:absolute; inset:0; }
-.lv-img img{
-  width:100%; height:100%; max-width:none; object-fit:cover;
-  transition:transform .6s var(--ease);
-}
-.lv-card:hover .lv-img img{ transform:scale(1.04); }
+.lv-card:focus-visible{ outline:1px solid var(--ink); outline-offset:-1px; }
 
-/* 아래 블러 띠 — 패널 위 막대(.detail-bar)의 점진 블러를 뒤집었다. 맨 아래가 가장 흐리고
-   위로 갈수록 0, 띠의 70% 쯤 내려오면 최대(--bmax). 흰 기운이 겹친다. 위 끝선은 없다 */
-.lv-band{ position:absolute; z-index:1; left:0; right:0; bottom:0; height:var(--band); pointer-events:none; }
-.lv-band i{ position:absolute; inset:0; }
-.lv-band .bb:nth-child(1){ -webkit-backdrop-filter:blur(calc(var(--bmax) * .12)); backdrop-filter:blur(calc(var(--bmax) * .12));
-  -webkit-mask-image:linear-gradient(to top, #000 30%, transparent 100%); mask-image:linear-gradient(to top, #000 30%, transparent 100%); }
-.lv-band .bb:nth-child(2){ -webkit-backdrop-filter:blur(calc(var(--bmax) * .3)); backdrop-filter:blur(calc(var(--bmax) * .3));
-  -webkit-mask-image:linear-gradient(to top, #000 30%, transparent 82%); mask-image:linear-gradient(to top, #000 30%, transparent 82%); }
-.lv-band .bb:nth-child(3){ -webkit-backdrop-filter:blur(calc(var(--bmax) * .58)); backdrop-filter:blur(calc(var(--bmax) * .58));
-  -webkit-mask-image:linear-gradient(to top, #000 30%, transparent 64%); mask-image:linear-gradient(to top, #000 30%, transparent 64%); }
-.lv-band .bb:nth-child(4){ -webkit-backdrop-filter:blur(var(--bmax)); backdrop-filter:blur(var(--bmax));
-  -webkit-mask-image:linear-gradient(to top, #000 30%, transparent 48%); mask-image:linear-gradient(to top, #000 30%, transparent 48%); }
-.lv-band .bw{ background:linear-gradient(to top, rgba(255,255,255,.82) 0%, rgba(255,255,255,.45) 50%, rgba(255,255,255,0) 100%); }
+/* 누끼 상자 — 위 10% · 좌우 13.3% · 아래 23.3%(360 칸에서 36 / 48 / 84) */
+.lv-img{ position:absolute; top:10%; left:13.333%; right:13.333%; bottom:23.333%; }
+.lv-img img{ display:block; width:100%; height:100%; max-width:none; object-fit:contain; }
 
-/* 띠 안 글자 — 제목 / 설명 | 연도(설명과 같은 줄, 글자선 맞춤) */
-.lv-info{
-  position:absolute; z-index:2; left:16px; right:16px; bottom:16px;
-  display:grid; grid-template-columns:minmax(0, 1fr) auto; column-gap:12px; row-gap:3px; align-items:baseline;
-}
-.lv-t{
-  grid-column:1 / -1; font-size:var(--fs-name); font-weight:500; color:var(--ink);
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-}
-.lv-m, .lv-year{ font-size:var(--fs-meta); color:var(--ink-2); }
-.lv-m{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }   /* 오른쪽 = 연도 칸(≈26) + 간격 12 ≈ 40px 비워 둔다 */
-.lv-year{ text-align:right; }
-
-/* 어두운 바탕(.is-dark — js/main.js tone()) — 띠가 어둡게 빠지고 글씨가 흰색 */
-.lv-card.is-dark .bw{ background:linear-gradient(to top, rgba(0,0,0,.55) 0%, rgba(0,0,0,.28) 50%, rgba(0,0,0,0) 100%); }
-.lv-card.is-dark .lv-t{ color:#fff; }
-.lv-card.is-dark .lv-m, .lv-card.is-dark .lv-year{ color:rgba(255,255,255,.72); }
-
-/* ↗ 칩 — 호버 때만 떠오른다. 평소엔 아예 안 보인다 */
-.lv-go{
-  position:absolute; z-index:3; top:12px; right:12px; width:28px; height:28px;
-  display:grid; place-items:center; border-radius:50%;
-  background:rgba(255,255,255,.9); border:1px solid var(--line);
-  -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
-  color:var(--ink); opacity:0; transition:opacity var(--dur) var(--ease);
-}
-.lv-go svg{ width:14px; height:14px; }
-.lv-card:hover .lv-go{ opacity:1; }
+/* 글자 — 제목 / 설명(한 줄, 넘치면 …) */
+.lv-info{ position:absolute; z-index:1; left:20px; right:20px; bottom:18px; display:block; }
+.lv-t, .lv-m{ display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lv-t{ font-size:13px; font-weight:500; line-height:16px; color:var(--ink); text-underline-offset:3px; text-decoration-thickness:1px; }
+.lv-m{ margin-top:3px; font-size:11px; line-height:13px; color:var(--ink-3); }
+.lv-card:hover .lv-t{ text-decoration-line:underline; }
 
 @media (max-width:760px){
   .lv-top{ height:92px; transition:height .48s cubic-bezier(.65,0,.35,1); }   /* 이름 + 그 아래 스위치(63–79)까지 받친다 */
-  .lv-grid{ padding:0 12px; gap:8px; }
-  .lv-card{ --band:64px; --bmax:10px; border-radius:12px; }
-  .lv-info{ left:10px; right:10px; bottom:10px; grid-template-columns:minmax(0, 1fr); }
-  .lv-t{ font-size:12px; }
-  .lv-m{ font-size:10px; }
-  .lv-year{ display:none; }
+  /* 분류 줄 위 y 100, 격자 위 선 y 132 */
+  .lv-head{ margin:8px 0 16px; padding:0 24px; }
+  .lv-filter{ gap:14px; }
+  .lv-img{ top:20px; left:22px; right:22px; bottom:54px; }
+  .lv-info{ left:12px; right:12px; bottom:12px; }
   /* 메뉴를 열면 리스트 바탕은 그대로 두고, 머리 받침(.lv-top)만 구분선 아래(173)까지 늘어나며
      카드를 밀어 내린다 — 맵 뷰에서 무대가 줄어드는 것과 같은 곡선. 늘어난 자리에 링크·구분선이 드러난다 */
   body.menu-open .lv-top{ height:173px; }

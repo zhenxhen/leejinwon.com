@@ -8,6 +8,12 @@ window.NW = window.NW || {};
   if (NW.data.home) NW.engine.setHome(NW.data.home.yaw, NW.data.home.pitch);
   NW.scene.build(world, NW.data);
   NW.detail.attach();
+  /* 리스트 뷰(데스크톱)의 About·Contact·CV — HUD 링크(index.html 한 곳)를 복제해 리스트 흐름 안에 둔다.
+     그래야 목록과 함께 스크롤되어 위 흐림 띠(.lv-top) 밑으로 사라진다. 같은 .hud-nav 라서
+     NW.side.attach() 가 두 벌 모두에 클릭·aria-expanded 를 건다 — 그래서 attach 전에 복제한다 */
+  { const nav = document.querySelector('.hud .hud-nav').cloneNode(true);
+    nav.classList.add('lv-nav');
+    document.querySelector('.listview .lv-head').before(nav); }
   NW.side.attach();
   NW.workpage.attach();
   NW.interaction.attach(stage);
@@ -79,58 +85,36 @@ window.NW = window.NW || {};
       { id:'all', label:'All', test:()=>true },
       { id:'z+', label:ax.z.pos, test:n=>n.pos.z >= 0 },
       { id:'z-', label:ax.z.neg, test:n=>n.pos.z <  0 },
-      null,                                   // 구분선
       { id:'x-', label:ax.x.neg, test:n=>n.pos.x <  0 },
       { id:'x+', label:ax.x.pos, test:n=>n.pos.x >= 0 }
     ];
 
-    /* 띠 아래 바탕이 어두운가 — 카드에 꽉 찬(cover) 그대로 작게 그려 아래 띠 자리(아래 28%)의
-       평균 밝기를 잰다. 투명한 곳은 카드 흰 바탕이 비치니 흰색으로 친다.
-       어두우면 .is-dark — 띠가 어둡게 빠지고 글씨가 흰색 */
-    const TONE = 48, BAND_F = 0.28, DARK_AT = 0.58;   // Samsung Calendar(0.56)까지 어둡게, Bloomy(0.59)는 밝게
-    const cv = document.createElement('canvas'); cv.width = cv.height = TONE;
-    const cx = cv.getContext('2d', { willReadFrequently:true });
-    function tone(img, card){
-      const w = img.naturalWidth, h = img.naturalHeight; if (!w || !h) return;
-      const sc = Math.max(TONE / w, TONE / h);                   // object-fit:cover
-      cx.fillStyle = '#fff'; cx.fillRect(0, 0, TONE, TONE);
-      cx.drawImage(img, (TONE - w*sc)/2, (TONE - h*sc)/2, w*sc, h*sc);
-      const y0 = Math.round(TONE * (1 - BAND_F));
-      let px; try { px = cx.getImageData(0, y0, TONE, TONE - y0).data; } catch (e){ return; }
-      let sum = 0;
-      for (let i = 0; i < px.length; i += 4) sum += (0.2126*px[i] + 0.7152*px[i+1] + 0.0722*px[i+2]) / 255;
-      card.classList.toggle('is-dark', sum / (px.length/4) < DARK_AT);
-    }
-
     const ul = listEl.querySelector('.lv-grid');
     const items = nodes.map(n=>{
       const li = document.createElement('li');
-      /* 정사각 카드 — 맵 뷰 누끼가 흰 상자를 꽉 채우고, 아래 블러 띠(.lv-band) 안에 제목·설명 | 연도.
-         ↗ 칩은 호버 때만 */
+      /* 정사각 칸 — 누끼가 안쪽 상자에 통째로(contain), 아래 왼쪽에 제목·설명 */
       li.innerHTML = '<a class="lv-card" href="#'+n.id+'" data-id="'+n.id+'">'
         + '<span class="lv-img"><img alt="" loading="lazy" draggable="false"></span>'
-        + '<span class="lv-band" aria-hidden="true"><i class="bb"></i><i class="bb"></i><i class="bb"></i><i class="bb"></i><i class="bw"></i></span>'
-        + '<span class="lv-info"><span class="lv-t"></span><span class="lv-m"></span><span class="lv-year"></span></span>'
-        + '<span class="lv-go" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M5 11l6-6M6.5 5H11v4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a>';
-      if (n.img){
-        const img = li.querySelector('img');
-        img.addEventListener('load', ()=>tone(img, li.firstChild), { once:true });
-        img.src = n.img;
-      }
+        + '<span class="lv-info"><span class="lv-t"></span><span class="lv-m"></span></span></a>';
+      if (n.img) li.querySelector('img').src = n.img;
       li.querySelector('.lv-t').textContent = n.title;
       /* 설명은 작업 설명(role)만 — 앞의 'Personal · ' / 'Team · ' 은 리스트에선 뺀다(데이터·상세 패널엔 그대로 둔다) */
       li.querySelector('.lv-m').textContent = (n.role || '').replace(/^(Personal|Team)\s*·\s*/, '');
-      li.querySelector('.lv-year').textContent = n.year || '';
       ul.appendChild(li);
       return { n, li };
     });
 
+    /* 글자 필터 — 이름 뒤 위첨자 = 그 분류의 작품 수 */
     const nav = listEl.querySelector('.lv-filter');
     filters.forEach(f=>{
-      if (!f){ const s = document.createElement('span'); s.className = 'lv-sep'; nav.appendChild(s); return; }
+      const k = nodes.filter(f.test).length;
       const b = document.createElement('button');
-      b.type = 'button'; b.textContent = f.label; b.dataset.f = f.id;
+      b.type = 'button'; b.dataset.f = f.id;
+      b.setAttribute('aria-label', f.label + ', ' + k);
       b.setAttribute('aria-pressed', f.id === 'all');
+      b.append(f.label);
+      const sup = document.createElement('sup'); sup.textContent = k; sup.setAttribute('aria-hidden', 'true');
+      b.appendChild(sup);
       b.addEventListener('click', ()=>{
         nav.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', x === b));
         items.forEach(({n, li})=>{ li.hidden = !f.test(n); });
@@ -146,7 +130,7 @@ window.NW = window.NW || {};
         NW.workpage.open(a.dataset.id, a);
         return;
       }
-      if (!ev.target.closest('.lv-top, .lv-filter')){ NW.detail.close(); NW.side.close(); }
+      if (!ev.target.closest('.lv-top, .lv-head, .lv-nav')){ NW.detail.close(); NW.side.close(); }
     });
   }
 })();

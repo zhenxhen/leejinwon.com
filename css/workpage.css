@@ -128,8 +128,8 @@ body.work-open .viewswitch{ opacity:0; visibility:hidden; }   /* 그 자리는 �
 .wp-next-title{ margin:10px 0 0; font-size:48px; font-weight:500; letter-spacing:-.03em; line-height:1.1; color:var(--ink); }
 .wp-next-sub{ margin:10px 0 0; font-size:15px; color:var(--ink-3); }
 .wp-next .lv-card{ grid-column:6 / 13; width:280px; }
-.wp-next:hover .lv-img img{ transform:scale(1.04); }
-.wp-next:hover .lv-card{ box-shadow:0 4px 20px rgba(0,0,0,.08); }
+.wp-next .lv-card{ border:1px solid var(--line); }          /* 리스트 칸과 같은 선, 혼자 있으니 네 변 모두 */
+.wp-next:hover .lv-t{ text-decoration-line:underline; }
 .wp-next:focus-visible{ outline:2px solid var(--ink); outline-offset:4px; border-radius:8px; }
 
 /* ── 중간 폭 — 왼쪽 1/3 · 오른쪽 2/3 ── */

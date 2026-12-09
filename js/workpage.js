@@ -99,6 +99,7 @@ window.NW = window.NW || {};
     close(byUser){
       if (!this.cur) return;
       if (byUser && this.pushed && history.state && history.state.wp){ history.back(); return; }
+      const was = this.cur;
       if (this.pushed) history.replaceState(null, '', location.pathname + location.search);
       this.pushed = false;
       clearTimeout(this.swapT);
@@ -108,8 +109,11 @@ window.NW = window.NW || {};
       document.body.classList.remove('work-open');
       this.el.querySelectorAll('video').forEach(v=>v.pause());
       setTimeout(()=>{ if (!this.cur){ NW.viz.cleanup(); this.mainEl.innerHTML = ''; } }, PAGE_MS + 60);
-      /* 리스트는 뒤에 그대로 있어 스크롤 자리가 남아 있다 — 연 카드로 포커스만 돌려준다 */
-      if (this.opener && document.contains(this.opener)) this.opener.focus({ preventScroll:true });
+      /* 리스트는 뒤에 그대로 있어 스크롤 자리가 남아 있다 — 마지막에 보던 작업의 칸으로 포커스를 돌려준다.
+         연 칸 그대로면 스크롤은 두고, 다음·이전으로 넘어가 다른 칸이면 그 칸이 보이게 */
+      const back = document.querySelector('.lv-grid li:not([hidden]) .lv-card[data-id="'+was+'"]');
+      if (back && back !== this.opener) back.focus();
+      else if (this.opener && document.contains(this.opener)) this.opener.focus({ preventScroll:true });
       this.opener = null;
     },
 
