@@ -87,7 +87,7 @@ NW.data = {
       blurb:'UAL Creative Computing Institute\'s postgraduate exhibition — 28 works from five continents. Visual direction and the website.',
       url:'https://leejinwon.com/project/interplay',
       tags:['system', 'development', 'exhibition'],
-      pos:{ x: 0.35, y: 0.25, z:-0.19 }, scale:0.272, img:'assets/cutout/interplay.png' },
+      pos:{ x: 0.35, y: 0.25, z:-0.19 }, scale:0.31, img:'assets/cutout/interplay-sphere.webp' },   // 구만 꼭 맞게 — 보이는 높이 ≈ Digital Garden·Calendar(≈200)
     { id:'post-literature', title:'Post Literature', role:'AI New Media Installation', year:'2026', recent:1,   // Ectomnesia 다음, Digital Garden 보다 최근
       blurb:'A robot arm scrolls a phone, a model reads the screen, a thermal printer prints it — what is literature once it lives in the feed?',
       url:'https://leejinwon.com/project/post-literature',

@@ -284,7 +284,7 @@ window.NW = window.NW || {};
       this.metaEl.textContent  = [n.role, n.year].filter(Boolean).join(' · ');
       this.mediaEl.innerHTML = '';
       this.mediaEl.appendChild(hero(pr.hero, n));
-      this.mediaEl.classList.toggle('is-cutout', !pr.hero);
+      this.mediaEl.classList.toggle('is-cutout', !pr.hero || !!pr.hero.cutout);
 
       /* 개요 표는 제목 아래(머리말) — 2단일 땐 대표 이미지 옆에 선다 */
       const oldFacts = this.infoEl.querySelector('.facts'); if (oldFacts) oldFacts.remove();

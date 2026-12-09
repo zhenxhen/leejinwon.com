@@ -141,26 +141,48 @@ window.NW = window.NW || {};
 
       /* 머리 — 분류 알약(HUD 분류 이름 그대로) · 제목 · 역할 · 연도 */
       const tags = (n.tags || []).map(t=>{ const b = document.querySelector(`.hud-cats [data-cat="${t}"]`); return b ? b.textContent : null; }).filter(Boolean);
-      m.appendChild(el('header', 'wp-head',
+      const headEl = el('header', 'wp-head',
         (tags.length ? `<ul class="wp-tags">${tags.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>` : '')
         + `<h1 class="wp-title" id="wp-title">${esc(n.title)}</h1>`
-        + (meta ? `<p class="wp-sub">${esc(meta)}</p>` : '')));
+        + (meta ? `<p class="wp-sub">${esc(meta)}</p>` : ''));
+      const factsHTML = pr.facts ? `<dl class="wp-facts">${pr.facts.map(f=>`<div><dt>${esc(f[0])}</dt><dd>${esc(f[1])}</dd></div>`).join('')}</dl>` : '';
 
       /* 대표 이미지·영상 */
       const hr = pr.hero || {};
+      /* 세로(가로/세로 < 1) 대표인가 — vimeo 는 ratio, 영상·그림은 원래 크기(js/media-sizes.js).
+         누끼로 대신 채우는 경우(hero 없음)는 따지지 않는다 */
+      const ar = (()=>{
+        if (hr.vimeo){ const [a, b] = String(hr.ratio || '').split('/').map(Number); return a && b ? a/b : 0; }
+        const d = NW.mediaSizes && NW.mediaSizes[hr.video || hr.img];
+        return d ? d[0]/d[1] : 0;
+      })();
+      const tall = ar > 0 && ar < 1;
       const hero = el('div', 'wp-hero');
       if (hr.vimeo){
         const v = P.vimeo(hr.vimeo, hr.ratio);
-        if (hr.ratio){ hero.classList.add('has-ratio'); hero.style.setProperty('--ar', hr.ratio); }
+        if (hr.ratio && !tall){ hero.classList.add('has-ratio'); hero.style.setProperty('--ar', hr.ratio); }
         hero.appendChild(v);
       } else if (hr.video){
         hero.innerHTML = `<video src="${esc(hr.video)}"${hr.poster ? ` poster="${esc(hr.poster)}"` : ''} autoplay muted loop playsinline preload="metadata"></video>`;
       } else {
         const src = hr.img || n.img;
         hero.innerHTML = `<img src="${esc(src)}"${NW.dims(src)} alt="${esc(n.title)}">`;
-        if (!hr.img) hero.classList.add('is-cutout');
+        if (!hr.img || hr.cutout) hero.classList.add('is-cutout');   // 누끼 — hero 가 없거나 cutout:true
       }
-      m.appendChild(hero);
+      if (tall){
+        /* 세로 대표 — 왼쪽(1–5단) 머리 + 아래에 사실 목록, 오른쪽(9–12단) 원래 비율 그대로.
+           사실 목록은 여기로 옮긴다(데스크톱). 모바일은 머리 → 영상 순으로 쌓고 사실 목록은 Overview 줄에 그대로 */
+        hero.style.setProperty('--ar', ar.toFixed(4));
+        const split = el('div', 'wp-split');
+        const l = el('div', 'wp-split-l');
+        l.appendChild(headEl);
+        if (factsHTML) l.insertAdjacentHTML('beforeend', factsHTML);
+        split.append(l, hero);
+        m.appendChild(split);
+      } else {
+        m.appendChild(headEl);
+        m.appendChild(hero);
+      }
 
       /* 줄 */
       const row = cls=>{
@@ -191,8 +213,7 @@ window.NW = window.NW || {};
 
       /* 첫 줄 — Overview | 첫 제목 */
       let cur = row('is-first'), k = 0;
-      cur.l.innerHTML = '<p class="wp-label">Overview</p>'
-        + (pr.facts ? `<dl class="wp-facts">${pr.facts.map(f=>`<div><dt>${esc(f[0])}</dt><dd>${esc(f[1])}</dd></div>`).join('')}</dl>` : '');
+      cur.l.innerHTML = '<p class="wp-label">Overview</p>' + factsHTML;
       if (blocks[0] && blocks[0].t === 'h'){ cur.r.insertAdjacentHTML('beforeend', head(blocks[0])); k = 1; }
 
       for (; k < blocks.length; k++){

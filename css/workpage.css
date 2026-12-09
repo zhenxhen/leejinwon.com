@@ -66,6 +66,20 @@ body.work-open .viewswitch{ opacity:0; visibility:hidden; }   /* 그 자리는 �
 .wp-hero.has-ratio{ width:min(100%, calc(80vh * var(--ar))); margin:0 auto; }
 .wp-hero.is-cutout > img{ object-fit:contain; }
 
+/* 세로 대표(js/workpage.js 'tall') — 줄과 같은 12단. 왼쪽 1–5단: 머리 + 맨 아래 사실 목록(영상 아래 끝에 맞춘다),
+   오른쪽 9–12단: 원래 비율 그대로(자르지 않음), 위 끝 = 분류 알약. 화면이 낮으면 높이 100vh−168 까지, 폭을 줄여 오른쪽 끝에 붙는다 */
+.wp-split{ display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); column-gap:24px; padding-top:120px; }
+.wp-split-l{ grid-column:1 / 6; min-width:0; display:flex; flex-direction:column; }
+.wp-split .wp-head{ padding:0; }
+.wp-split .wp-facts{ margin-top:auto; padding-top:40px; }
+.wp-split .wp-hero{
+  grid-column:9 / 13; justify-self:end; align-self:start;
+  width:min(100%, calc((100vh - 168px) * var(--ar))); aspect-ratio:var(--ar);
+}
+.wp-split .wp-hero > img, .wp-split .wp-hero > video{ width:100%; height:100%; aspect-ratio:auto; object-fit:contain; }
+.wp-split .wp-hero .pvideo{ width:100%; height:100%; margin:0; aspect-ratio:auto; background:none; }
+@media (min-width:761px){ .wp-split ~ .wp-row.is-first .wp-facts{ display:none; } }   /* 사실 목록은 위로 옮겼다 */
+
 /* ── 줄 — 왼쪽 제목 · 오른쪽 글 ── */
 .wp-row{
   display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); column-gap:24px;
@@ -151,6 +165,11 @@ body.work-open .viewswitch{ opacity:0; visibility:hidden; }   /* 그 자리는 �
   .wp-sub{ font-size:15px; }
   .wp-hero{ border-radius:12px; }
   .wp-hero > img, .wp-hero > video{ aspect-ratio:4/3; }
+  /* 세로 대표 — 머리 → 영상(가운데, 높이 75vh 까지) 순으로 쌓는다. 사실 목록은 Overview 줄에 */
+  .wp-split{ display:block; padding-top:88px; }
+  .wp-split .wp-head{ padding:0 0 40px; }
+  .wp-split .wp-facts{ display:none; }
+  .wp-split .wp-hero{ width:min(100%, calc(75vh * var(--ar))); margin:0 auto; }
   .wp-row, .wp-next{ display:block; padding:40px 0; }
   .wp-row.is-cont{ padding-top:0; }
   .wp-l:not(:empty){ margin-bottom:16px; }

@@ -414,7 +414,7 @@ NW.projects = {
 
 /* ──────────────────────────── INTERPLAY ──────────────────────────── */
 'interplay': {
-  hero:{ img:P+'interplay/04-mobile.webp' },
+  hero:{ video:P+'interplay/sphere.mp4', poster:P+'interplay/sphere-poster.webp' },   // 전시 홈 배경(visual.js) 구를 시드 630323 으로 30초 이음매 없이 렌더
   facts:[
     ['Role','Visual Director, Web Design & Development'],
     ['Year','2026'],
